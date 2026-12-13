@@ -1,4 +1,7 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin"><style>*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin"><style>*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.frame{position:relative}.vctl{position:absolute;inset:0;z-index:5;pointer-events:none}.vhit{position:absolute;inset:0 0 44px 0;pointer-events:auto;cursor:pointer}
+.vbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.7));opacity:0;transition:opacity .2s;pointer-events:auto;color:#fff;font:13px/1 system-ui,sans-serif}
+.frame.vshow .vbar{opacity:1}.vbar button{background:none;border:0;color:#fff;font-size:15px;cursor:pointer;padding:2px 6px}.vsk{flex:1;accent-color:#e23}.vt,.vd{font-variant-numeric:tabular-nums}
+</style></head><body>
 <script src="https://asimi99.github.io/clerkship-tools/nav.js?v=21" data-noauth data-static></script>
 <title>Peds Shelf Video Desk</title>
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -196,10 +199,24 @@ async function startPlayer(t){
   const key=curVid, v=VID[key];await loadAPI();
   const fr=$('#player .frame');if(!fr||curVid!==key)return;
   fr.innerHTML='<div id="ytf"></div>';
-  ytp=new YT.Player('ytf',{videoId:v.id,playerVars:{start:Math.floor(t),autoplay:1,rel:0,playsinline:1,modestbranding:1,hl:'en',cc_lang_pref:'en',cc_load_policy:0,iv_load_policy:3},
-    events:{onReady:e=>{try{e.target.unloadModule('captions');e.target.unloadModule('cc')}catch(_){}e.target.seekTo(Math.floor(t),true);e.target.playVideo()},
+  ytp=new YT.Player('ytf',{videoId:v.id,playerVars:{start:Math.floor(t),autoplay:1,controls:0,disablekb:1,fs:0,rel:0,playsinline:1,modestbranding:1,hl:'en',cc_lang_pref:'en',cc_load_policy:0,iv_load_policy:3},
+    events:{onReady:e=>{addCtl();try{e.target.unloadModule('captions');e.target.unloadModule('cc')}catch(_){}e.target.seekTo(Math.floor(t),true);e.target.playVideo()},
             onApiChange:e=>{try{e.target.unloadModule('captions');e.target.unloadModule('cc')}catch(_){}}}});
 }
+
+function fmtT(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
+function addCtl(){const fr=$('#player .frame');if(!fr||fr.querySelector('.vctl'))return;
+  const c=document.createElement('div');c.className='vctl';c.innerHTML='<div class="vhit"></div><div class="vbar"><button class="vpp" aria-label="Play or pause">&#10074;&#10074;</button><span class="vt">0:00</span><input class="vsk" type="range" min="0" max="1000" value="0"><span class="vd">0:00</span><button class="vsp">1x</button><button class="vfs" aria-label="Full screen">&#x26F6;</button></div>';
+  fr.appendChild(c);const P=()=>ytp&&typeof ytp.getPlayerState==='function';
+  const tog=()=>{if(!P())return;ytp.getPlayerState()===1?ytp.pauseVideo():ytp.playVideo()};
+  c.querySelector('.vhit').onclick=tog;c.querySelector('.vpp').onclick=tog;
+  const sk=c.querySelector('.vsk');let drag=false;sk.oninput=()=>{drag=true};sk.onchange=()=>{if(P())ytp.seekTo(ytp.getDuration()*sk.value/1000,true);drag=false};
+  const R=[1,1.25,1.5,1.75,2];c.querySelector('.vsp').onclick=e=>{if(!P())return;const r=ytp.getPlaybackRate();const n=R[(R.indexOf(r)+1)%R.length];ytp.setPlaybackRate(n);e.target.textContent=n+'x'};
+  c.querySelector('.vfs').onclick=()=>{const el=$('#player .frame');try{document.fullscreenElement?document.exitFullscreen():el.requestFullscreen()}catch(_){}};
+  let idle;const wake=()=>{fr.classList.add('vshow');clearTimeout(idle);idle=setTimeout(()=>{if(P()&&ytp.getPlayerState()===1)fr.classList.remove('vshow')},1500)};
+  fr.addEventListener('mousemove',wake);fr.addEventListener('mouseleave',()=>{clearTimeout(idle);fr.classList.remove('vshow')});
+  setInterval(()=>{if(!P())return;const d=ytp.getDuration()||0,t=ytp.getCurrentTime()||0;c.querySelector('.vt').textContent=fmtT(t);c.querySelector('.vd').textContent=fmtT(d);if(!drag&&d)sk.value=Math.round(1000*t/d);c.querySelector('.vpp').innerHTML=ytp.getPlayerState()===1?'&#10074;&#10074;':'&#9654;';c.querySelector('.vsp').textContent=(ytp.getPlaybackRate()||1)+'x'},400)}
+document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.code==='Space'&&ytp&&typeof ytp.getPlayerState==='function'){e.preventDefault();ytp.getPlayerState()===1?ytp.pauseVideo():ytp.playVideo()}});
 function seek(key,t){
   if(curVid!==key){location.hash=key+'-t'+t;return}
   if(ytp&&typeof ytp.seekTo==='function'){ytp.seekTo(t,true);ytp.playVideo()}else{startPlayer(t)}
@@ -279,8 +296,8 @@ async function playClip(j){
   const opts={videoId:VID[c.k].id,startSeconds:c.t,endSeconds:c.e};
   if(sp&&typeof sp.loadVideoById==='function'){sp.loadVideoById(opts);return}
   await loadAPI();const fr=$('#player .frame');if(!fr)return;fr.innerHTML='<div id="ytf"></div>';
-  sp=new YT.Player('ytf',{videoId:opts.videoId,playerVars:{start:c.t,end:c.e,autoplay:1,rel:0,playsinline:1,hl:'en',cc_lang_pref:'en',cc_load_policy:0,iv_load_policy:3},
-    events:{onReady:e=>{try{e.target.unloadModule('captions')}catch(_){}e.target.playVideo()},
+  sp=new YT.Player('ytf',{videoId:opts.videoId,playerVars:{start:c.t,end:c.e,autoplay:1,controls:0,disablekb:1,fs:0,rel:0,playsinline:1,hl:'en',cc_lang_pref:'en',cc_load_policy:0,iv_load_policy:3},
+    events:{onReady:e=>{addCtl();try{e.target.unloadModule('captions')}catch(_){}e.target.playVideo()},
             onStateChange:e=>{if(e.data===0&&playAll){let n=sysIdx+1;while(n<sysList.length&&VID[sysList[n].k].noembed)n++;if(n<sysList.length)playClip(n)}}}});
   const p=$('#player');if(p&&p.getBoundingClientRect().top<0)p.scrollIntoView({block:'start'});
 }
