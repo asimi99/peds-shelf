@@ -124,7 +124,7 @@ main>section{min-width:0}
 .tlist .n{font-family:var(--mono);color:var(--muted);font-size:12.5px;padding-top:1px}
 .pdfv{width:100%;height:calc(100vh - var(--toph,70px) - 120px);min-height:480px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .pager{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px}
-.hits{display:grid;gap:8px}
+.hits{display:grid;gap:8px}.vgrp{display:grid;gap:8px;margin-bottom:18px}.said{font-style:italic}
 .hit{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--raised)}
 .hit .t{font-weight:600}.hit .s{font-size:13.5px;color:var(--muted)}
 mark{background:color-mix(in srgb,var(--d) 30%,transparent);color:inherit;border-radius:2px}
@@ -355,6 +355,7 @@ function pdf(id){
   ${EMBED?`<iframe class="pdfv" src="${d.file}#view=FitH" title="${esc(d.title)}"></iframe>`:`<a class="tile" href="${d.file}" style="max-width:420px"><span class="tn">Open ${esc(d.short)}</span><span class="muted" style="font-size:13.5px">Opens the PDF.</span></a>`}`;
   scrollTo(0,0);
 }
+let TXI=null,txiLoading=false;
 function search(q){
   const terms=q.toLowerCase().split(/\s+/).filter(Boolean);if(!terms.length)return route();
   const hl=s=>{let h=rich(s);terms.forEach(t=>{h=h.replace(new RegExp('('+t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+')(?![^<]*>)','gi'),'<mark>$1</mark>')});return h};
@@ -365,9 +366,23 @@ function search(q){
     if(terms.every(t=>all.includes(t)))shHits.push(csTile(x,sh));
     sh.g.forEach(g=>g.x.forEach(c=>{const txt=(base+' '+g.h+' '+c.join(' ')).toLowerCase().replace(/\*|_/g,'');if(terms.every(t=>txt.includes(t)))hits.push(`<div class="hit"><a class="chip t k" href="#cs-${x.id}-${sh.id}">${esc(sh.t)}</a><div><div class="t">${hl(c[0])}</div><div class="s">${hl(c[2]||c[1])}</div></div></div>`)}))}));
   if(0)FC.forEach(f=>{const txt=f.name.toLowerCase();if(terms.every(t=>txt.includes(t)))hits.push(`<div class="hit"><a class="chip t k" href="#t${f.n}">Chart ${f.n}</a><div><div class="t">${hl(f.name)}</div></div></div>`)});
-  VIDS.concat(window.NAGA||[]).forEach(v=>v.sections.forEach(s=>{const txt=(s.title+' '+s.notes.join(' ')).toLowerCase().replace(/\*|_/g,'');if(terms.every(t=>txt.includes(t))){const n=s.notes.filter(x=>terms.some(t=>x.toLowerCase().includes(t)));hits.push(`<div class="hit">${linkTo(v.key,s.t,LABEL[v.key]+' '+(v.approx?'≈':'')+fmt(s.t))}<div><div class="t">${hl(s.title)}</div><div class="s">${(n.length?n:s.notes).slice(0,2).map(hl).join(' ')}</div></div></div>`)}}));
   curVid=null;
-  main.innerHTML=`<section class="vhead"><p class="eyebrow">Search</p><h2>${hits.length+shHits.length} result${hits.length+shHits.length===1?'':'s'} for “${esc(q)}”</h2></section>${shHits.length?`<section style="display:grid;gap:10px"><p class="eyebrow">Cheat sheets</p><div class="tiles">${shHits.join('')}</div></section>`:''}<div class="hits">${hits.join('')||'<p class="muted">Nothing matched. Try one word, like "jaundice" or "stridor".</p>'}</div>`;
+  const vk=[];const vhits={};
+  const addV=(k,t,title,s)=>{(vhits[k]=vhits[k]||[]).push({t,title,s})};
+  VIDS.concat(window.NAGA||[]).forEach(v=>v.sections.forEach(s=>{const txt=(s.title+' '+s.notes.join(' ')).toLowerCase().replace(/\*|_/g,'');if(terms.every(t=>txt.includes(t))){const n=s.notes.filter(x=>terms.some(t=>x.toLowerCase().includes(t)));addV(v.key,s.t,hl(s.title),(n.length?n:s.notes).slice(0,2).map(hl).join(' '))}}));
+  const STEM=t=>t.length>=9?t.slice(0,8):t;
+  if(TXI){const st=terms.map(STEM);Object.entries(TXI).forEach(([k,W])=>{let lastT=-999;W.forEach(([t,w])=>{if(st.every(x=>w.includes(x))){const have=(vhits[k]||[]);if(t-lastT<60||have.some(h=>Math.abs(h.t-t)<90)){lastT=t;return}lastT=t;const v=VID[k];const sec=v&&v.sections?[...v.sections].reverse().find(s=>s.t<=t):null;addV(k,t,sec?esc(sec.title):'',`<span class="said">Said in the video at this point</span>`)}})})}
+  const ORD=['h1','h2','e','d'];const keys=Object.keys(vhits).sort((a,b)=>(ORD.indexOf(a)+1||9)-(ORD.indexOf(b)+1||9));
+  const pbrT=k=>{const id=k.slice(2);for(const g of (window.PBR||[]))for(const x of g.v)if(x.id===id)return x.title;return VID[k]?VID[k].title:id};
+  const vName=k=>VID[k]&&!k.startsWith('n_')?VID[k].who+' · '+VID[k].title:'Pediatric Board Review · '+pbrT(k);
+  const lnk=(k,t)=>VID[k]?linkTo(k,t,(LABEL[k]||'N')+' '+(VID[k].approx?'≈':'')+fmt(t)):`<a class="chip n_" href="${yt(k.slice(2),t)}" target="_blank" rel="noopener">N ${fmt(t)}</a>`;
+  const vidHTML=keys.map(k=>`<section class="vgrp"><p class="eyebrow">${esc(vName(k))} · ${vhits[k].length} hit${vhits[k].length===1?'':'s'}</p><div class="hits">${vhits[k].sort((a,b)=>a.t-b.t).map(x=>`<div class="hit">${lnk(k,x.t)}<div><div class="t">${x.title||'&nbsp;'}</div><div class="s">${x.s}</div></div></div>`).join('')}</div></section>`).join('');
+  const nv=keys.reduce((a,k)=>a+vhits[k].length,0);
+  const missing=['h1','h2','e','d'].filter(k=>!vhits[k]).map(k=>VID[k].who+(k==='h1'?' Part 1':k==='h2'?' Part 2':''));
+  const total=nv+hits.length+shHits.length;
+  main.innerHTML=`<section class="vhead"><p class="eyebrow">Search</p><h2>${total} result${total===1?'':'s'} for “${esc(q)}”</h2>${TXI?`<p class="muted">Searches every video's notes and its full transcript.${missing.length?' Not mentioned in: '+esc(missing.join(', '))+(missing.some(m=>/Divine/.test(m))?' (Divine has no transcript, notes only)':'')+'.':''}</p>`:'<p class="muted">Loading transcripts…</p>'}</section>${vidHTML}${shHits.length?`<section style="display:grid;gap:10px"><p class="eyebrow">Cheat sheets</p><div class="tiles">${shHits.join('')}</div></section>`:''}${hits.length?`<section class="vgrp"><p class="eyebrow">Cheat sheet rows</p><div class="hits">${hits.join('')}</div></section>`:''}${total?'':'<p class="muted">Nothing matched. Try one word, like "jaundice" or "stridor".</p>'}`;
+  if(!TXI&&!txiLoading){txiLoading=true;fetch('txi.json').then(r=>r.json()).then(j=>{TXI=j;if($('#q').value.trim()===q)search(q)}).catch(()=>{})}
+
 }
 function route(){
   const h=decodeURIComponent(location.hash.slice(1));let r='home';
