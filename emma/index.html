@@ -56,6 +56,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lb.on{display:grid}.lb img{max-width:96vw;max-height:94vh;border-radius:8px}
 @media(max-width:900px){.wrap{grid-template-columns:1fr}.qs{min-height:70vh}}
 .vd .vx{display:block;font-weight:400;margin-top:4px;color:var(--fg,inherit);opacity:.85}
+.vctl{position:absolute;inset:0;z-index:5;pointer-events:none}.vhit{position:absolute;inset:0 0 44px 0;pointer-events:auto;cursor:pointer}
+.vbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.7));opacity:0;transition:opacity .15s;pointer-events:auto;color:#fff;font:13px/1 system-ui,sans-serif}
+.frame.vshow .vbar{opacity:1}.vbar button{background:none;border:0;color:#fff;font-size:15px;cursor:pointer;padding:2px 6px}.vsk{flex:1;min-width:0;accent-color:#e23}.vt,.vd{font-variant-numeric:tabular-nums}
+.pn{display:flex;align-items:center;gap:6px}.pb{border:1px solid currentColor;background:none;color:inherit;border-radius:6px;width:24px;height:22px;cursor:pointer;opacity:.7}.pb:disabled{opacity:.25;cursor:default}.nxp{margin-top:10px}
 </style></head><body>
 <script src="https://asimi99.github.io/clerkship-tools/nav.js?v=22" data-noauth data-static></script>
 <div class="wrap">
@@ -95,22 +99,26 @@ function state(k){const a=st.ans[k]||{},n=C[k].it.length,got=Object.keys(a).leng
 function done(k){return Object.keys(st.ans[k]||{}).length===C[k].it.length}
 function score(){let r=0,n=0;C.forEach((c,k)=>c.it.forEach((it,i)=>{const a=(st.ans[k]||{})[i];if(a!=null){n++;if(a===it.a)r++}}));$('sc').textContent=r+' / '+n+' right'}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-let cur=0,player=null,ready=false,shownByPause=-1,lastT=0;const skipped=new Set();
+let qi=0,manual=0,cur=0,player=null,ready=false,shownByPause=-1,lastT=0;const skipped=new Set();
 function render(){
   const c=C[cur],a=st.ans[cur]||{};
   $('qnm').textContent=c.l;$('qtm').textContent='~'+fmt(T(cur));
   let h='';
-  c.it.forEach((it,i)=>{
+  if(qi>=c.it.length)qi=0;
+  c.it.forEach((it,i)=>{if(i!==qi)return;
     const pick=a[i];
-    h+='<div class="it">'+(c.it.length>1?'<div class="n">Part '+(i+1)+' of '+c.it.length+'</div>':'')+'<p>'+esc(it.s)+'</p>';
+    h+='<div class="it">'+(c.it.length>1?'<div class="n pn"><button class="pb" data-d="-1"'+(i?'':' disabled')+'>&#8249;</button>Part '+(i+1)+' of '+c.it.length+'<button class="pb" data-d="1"'+(i<c.it.length-1?'':' disabled')+'>&#8250;</button></div>':'')+'<p>'+esc(it.s)+'</p>';
     it.o.forEach((o,j)=>{let cl='';if(pick!=null){if(j===it.a)cl='ok';else if(j===pick)cl='bad';else cl='dim'}
       h+='<button class="op '+cl+'" data-i="'+i+'" data-j="'+j+'"'+(pick!=null?' disabled':'')+'><b>'+'ABCDE'[j]+'</b><span>'+esc(o)+'</span></button>'});
     if(pick!=null)h+='<div class="vd '+(pick===it.a?'ok">Right':'bad">Answer: '+'ABCDE'[it.a])+(it.x?'<span class="vx">'+esc(it.x)+'</span>':'')+'</div>';
+    if(pick!=null&&i<c.it.length-1)h+='<button class="btn nxp">Next part &#8250;</button>';
     h+='</div>';
   });
   if(done(cur))h+='<div class="sl"><h3>Her slide</h3>'+c.sl.map(p=>'<img loading="lazy" src="s/p-'+String(p).padStart(3,'0')+'.jpg" alt="Slide '+p+'">').join('')+'</div>';
   $('body').innerHTML=h;
   $('body').querySelectorAll('.op').forEach(b=>b.onclick=()=>answer(+b.dataset.i,+b.dataset.j));
+  $('body').querySelectorAll('.pb').forEach(b=>b.onclick=()=>{qi+=+b.dataset.d;render()});
+  const nx=$('body').querySelector('.nxp');if(nx)nx.onclick=()=>{qi++;render()};
   $('body').querySelectorAll('.sl img').forEach(im=>im.onclick=()=>{$('lbi').src=im.src;$('lb').classList.add('on')});
   marks();score();
 }
@@ -118,7 +126,7 @@ function answer(i,j){
   const a=st.ans[cur]=st.ans[cur]||{};if(a[i]!=null)return;a[i]=j;save();render();
   if(done(cur)){$('body').scrollTop=0;if(ready&&shownByPause===cur){shownByPause=-1;player.playVideo()}}
 }
-function go(k,scroll){cur=Math.max(0,Math.min(C.length-1,k));render();if(scroll!==false)$('body').scrollTop=0}
+function go(k,scroll){const nk=Math.max(0,Math.min(C.length-1,k));if(nk!==cur){const a=st.ans[nk]||{};qi=Math.max(0,C[nk].it.findIndex((_,x)=>a[x]==null))}cur=nk;render();if(scroll!==false)$('body').scrollTop=0}
 function marks(){
   const tl=$('tl'),L=D.len;let h='';C.forEach((c,k)=>{h+='<i class="'+state(k)+'" style="left:'+(100*T(k)/L)+'%" title="'+c.l+'"></i>'});
   h+='<b id="ph" style="left:'+(100*lastT/L)+'%"></b>';tl.innerHTML=h;
@@ -128,33 +136,48 @@ $('tl').onclick=e=>{const r=$('tl').getBoundingClientRect(),t=D.len*(e.clientX-r
   if(best<D.len*0.012){go(k);seek(T(k)-3)}else seek(t)};
 function seek(t){if(ready){player.seekTo(Math.max(0,t),true);lastT=t;skipUntil=t}}
 let skipUntil=-1;
-$('bprev').onclick=()=>go(cur-1);$('bnext').onclick=()=>go(cur+1);
+$('bprev').onclick=()=>{manual=Date.now();go(cur-1)};$('bnext').onclick=()=>{manual=Date.now();go(cur+1)};
 $('bjump').onclick=()=>{seek(T(cur)-3);shownByPause=done(cur)?-1:cur;if(ready)player.playVideo()};
 $('bsync').onclick=()=>{if(!ready)return;const t=player.getCurrentTime();st.sync[cur]=Math.round(t-C[cur].t-2);save();render();
   $('bsync').textContent='Timing fixed from '+C[cur].l;setTimeout(()=>$('bsync').textContent='Emma is on this one now',1800)};
 function autoLbl(){$('bauto').textContent='Auto-pause: '+(st.auto?'on':'off');$('bauto').classList.toggle('pri',st.auto)}
 $('bauto').onclick=()=>{st.auto=!st.auto;save();autoLbl()};autoLbl();
 function list(){let h='';C.forEach((c,k)=>{h+='<a data-k="'+k+'" class="'+(k===cur?'cur':'')+'"><i class="dot '+state(k)+'"></i><b>'+c.l+'</b><span>'+esc(c.it[0].s)+'</span><em>'+fmt(T(k))+'</em></a>'});
-  $('listin').innerHTML=h;$('listin').querySelectorAll('a').forEach(a=>a.onclick=()=>{const k=+a.dataset.k;$('list').classList.remove('on');go(k);seek(T(k)-3)})}
+  $('listin').innerHTML=h;$('listin').querySelectorAll('a').forEach(a=>a.onclick=()=>{const k=+a.dataset.k;manual=Date.now();$('list').classList.remove('on');go(k);seek(T(k)-3)})}
 $('blist').onclick=()=>{list();$('list').classList.add('on')};$('list').onclick=e=>{if(e.target.id==='list')$('list').classList.remove('on')};
 $('lb').onclick=()=>$('lb').classList.remove('on');
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;const k=e.key;
   if(k==='Escape'){$('lb').classList.remove('on');$('list').classList.remove('on');return}
   const m='abcde'.indexOf(k.toLowerCase()),n='12345'.indexOf(k),j=m>=0?m:n;
-  if(j>=0){const a=st.ans[cur]||{},i=C[cur].it.findIndex((_,x)=>a[x]==null);if(i>=0&&j<C[cur].it[i].o.length){answer(i,j);e.preventDefault()}return}
+  if(j>=0){const a=st.ans[cur]||{},i=a[qi]==null?qi:-1;if(i>=0&&j<C[cur].it[i].o.length){answer(i,j);e.preventDefault()}return}
   if(k===' '&&ready){e.preventDefault();player.getPlayerState()===1?player.pauseVideo():player.playVideo()}
   if(k==='ArrowRight'&&e.shiftKey)go(cur+1);if(k==='ArrowLeft'&&e.shiftKey)go(cur-1)});
 function tick(){if(!ready)return;const t=player.getCurrentTime()||0,playing=player.getPlayerState()===1;
   if(Math.abs(t-lastT)>0.5){lastT=t;const ph=$('ph');if(ph)ph.style.left=(100*t/D.len)+'%'}
   if(Math.abs(t-st.pos)>5){st.pos=t;save()}
   if(playing&&shownByPause>=0&&!done(shownByPause)){skipped.add(shownByPause);shownByPause=-1}
+  if(playing&&shownByPause<0&&Date.now()-manual>8000){let k=-1;for(let j=0;j<C.length;j++){if(T(j)-LEAD<=t)k=j;else break}if(k>=0&&k!==cur)go(k)}
   if(playing&&st.auto&&t>skipUntil+1){
     for(let k=0;k<C.length;k++){const q=T(k)-LEAD;if(done(k)||skipped.has(k))continue;if(t>=q&&t<q+WIN){if(shownByPause!==k){player.pauseVideo();shownByPause=k;go(k)}break}}
   }
 }
+
+const PLAYING=s=>s===1||s===3;
+function addCtl(){const fr=document.querySelector('.frame');if(!fr||fr.querySelector('.vctl'))return;
+  const c=document.createElement('div');c.className='vctl';c.innerHTML='<div class="vhit"></div><div class="vbar"><button class="vpp" aria-label="Play or pause">&#10074;&#10074;</button><span class="vt">0:00</span><input class="vsk" type="range" min="0" max="1000" value="0"><span class="vd">0:00</span><button class="vsp">1x</button><button class="vfs" aria-label="Full screen">&#x26F6;</button></div>';
+  fr.appendChild(c);const P=()=>player&&typeof player.getPlayerState==='function';
+  const tog=()=>{if(!P())return;PLAYING(player.getPlayerState())?player.pauseVideo():player.playVideo()};
+  c.querySelector('.vhit').onclick=tog;c.querySelector('.vpp').onclick=tog;
+  const sk=c.querySelector('.vsk');let drag=false;sk.oninput=()=>{drag=true};sk.onchange=()=>{if(P()){const t=player.getDuration()*sk.value/1000;seek(t)}drag=false};
+  const R=[1,1.25,1.5,1.75,2];c.querySelector('.vsp').onclick=e=>{if(!P())return;const r=player.getPlaybackRate();const n=R[(R.indexOf(r)+1)%R.length];player.setPlaybackRate(n);e.target.textContent=n+'x'};
+  c.querySelector('.vfs').onclick=()=>{try{document.fullscreenElement?document.exitFullscreen():fr.requestFullscreen()}catch(_){}};
+  let idle;const wake=()=>{fr.classList.add('vshow');clearTimeout(idle);idle=setTimeout(()=>{if(P()&&PLAYING(player.getPlayerState()))fr.classList.remove('vshow')},700)};
+  fr.addEventListener('mousemove',wake);fr.addEventListener('mouseleave',()=>{clearTimeout(idle);fr.classList.remove('vshow')});
+  const fT=s=>fmt(s);
+  setInterval(()=>{if(!P())return;const d=player.getDuration()||0,t=player.getCurrentTime()||0;c.querySelector('.vt').textContent=fT(t);c.querySelector('.vd').textContent=fT(d);if(!drag&&d)sk.value=Math.round(1000*t/d);c.querySelector('.vpp').innerHTML=PLAYING(player.getPlayerState())?'&#10074;&#10074;':'&#9654;';c.querySelector('.vsp').textContent=(player.getPlaybackRate()||1)+'x';if(!PLAYING(player.getPlayerState()))fr.classList.add('vshow')},400)}
 render();
-window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('yt',{videoId:D.vid,playerVars:{rel:0,playsinline:1,start:Math.max(0,(st.pos|0)-3)},
-  events:{onReady:()=>{ready=true;setInterval(tick,250)}}})};
+window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('yt',{videoId:D.vid,playerVars:{rel:0,playsinline:1,controls:0,disablekb:1,fs:0,modestbranding:1,iv_load_policy:3,start:Math.max(0,(st.pos|0)-3)},
+  events:{onReady:()=>{ready=true;addCtl();setInterval(tick,250)}}})};
 const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
 (function(){let k=C.findIndex((c,j)=>!done(j)&&T(j)>=st.pos-60);go(k<0?0:k)})();
 </script>
