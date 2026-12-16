@@ -1,6 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="strict-origin-when-cross-origin"><style>*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}.frame{position:relative}.vctl{position:absolute;inset:0;z-index:5;pointer-events:none}.vhit{position:absolute;inset:0 0 44px 0;pointer-events:auto;cursor:pointer}
 .vbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.7));opacity:0;transition:opacity .2s;pointer-events:auto;color:#fff;font:13px/1 system-ui,sans-serif}
 .frame.vshow .vbar{opacity:1}.vbar button{background:none;border:0;color:#fff;font-size:15px;cursor:pointer;padding:2px 6px}.vsk{flex:1;accent-color:#e23}.vt,.vd{font-variant-numeric:tabular-nums}
+.vcov{position:absolute;left:0;right:0;background:#000;opacity:0;transition:opacity .1s;pointer-events:none;z-index:1}.vtop{top:0;height:15%}.vbot{bottom:0;height:17%}.frame.vpaused .vcov{opacity:1}
 </style></head><body>
 <script src="https://asimi99.github.io/clerkship-tools/nav.js?v=21" data-noauth data-static></script>
 <title>Peds Shelf Video Desk</title>
@@ -207,7 +208,7 @@ async function startPlayer(t){
 function fmtT(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')}
 let AP=null;const PLAYING=s=>s===1||s===3;
 function addCtl(pl){if(pl)AP=pl;const fr=$('#player .frame');if(!fr||fr.querySelector('.vctl'))return;
-  const c=document.createElement('div');c.className='vctl';c.innerHTML='<div class="vhit"></div><div class="vbar"><button class="vpp" aria-label="Play or pause">&#10074;&#10074;</button><span class="vt">0:00</span><input class="vsk" type="range" min="0" max="1000" value="0"><span class="vd">0:00</span><button class="vsp">1x</button><button class="vfs" aria-label="Full screen">&#x26F6;</button></div>';
+  const c=document.createElement('div');c.className='vctl';c.innerHTML='<div class="vcov vtop"></div><div class="vcov vbot"></div><div class="vhit"></div><div class="vbar"><button class="vpp" aria-label="Play or pause">&#10074;&#10074;</button><span class="vt">0:00</span><input class="vsk" type="range" min="0" max="1000" value="0"><span class="vd">0:00</span><button class="vsp">1x</button><button class="vfs" aria-label="Full screen">&#x26F6;</button></div>';
   fr.appendChild(c);c.addEventListener('click',e=>e.stopPropagation());const P=()=>AP&&typeof AP.getPlayerState==='function';
   const tog=()=>{if(!P())return;PLAYING(AP.getPlayerState())?AP.pauseVideo():AP.playVideo()};
   c.querySelector('.vhit').onclick=tog;c.querySelector('.vpp').onclick=tog;
@@ -216,7 +217,7 @@ function addCtl(pl){if(pl)AP=pl;const fr=$('#player .frame');if(!fr||fr.querySel
   c.querySelector('.vfs').onclick=()=>{const el=$('#player .frame');try{document.fullscreenElement?document.exitFullscreen():el.requestFullscreen()}catch(_){}};
   let idle;const wake=()=>{fr.classList.add('vshow');clearTimeout(idle);idle=setTimeout(()=>{if(P()&&PLAYING(AP.getPlayerState()))fr.classList.remove('vshow')},1500)};
   fr.addEventListener('mousemove',wake);fr.addEventListener('mouseleave',()=>{clearTimeout(idle);fr.classList.remove('vshow')});
-  setInterval(()=>{if(!P())return;const d=AP.getDuration()||0,t=AP.getCurrentTime()||0;c.querySelector('.vt').textContent=fmtT(t);c.querySelector('.vd').textContent=fmtT(d);if(!drag&&d)sk.value=Math.round(1000*t/d);c.querySelector('.vpp').innerHTML=PLAYING(AP.getPlayerState())?'&#10074;&#10074;':'&#9654;';c.querySelector('.vsp').textContent=(AP.getPlaybackRate()||1)+'x'},400)}
+  setInterval(()=>{if(!P())return;const d=AP.getDuration()||0,t=AP.getCurrentTime()||0;c.querySelector('.vt').textContent=fmtT(t);c.querySelector('.vd').textContent=fmtT(d);if(!drag&&d)sk.value=Math.round(1000*t/d);c.querySelector('.vpp').innerHTML=PLAYING(AP.getPlayerState())?'&#10074;&#10074;':'&#9654;';c.querySelector('.vsp').textContent=(AP.getPlaybackRate()||1)+'x';fr.classList.toggle('vpaused',!PLAYING(AP.getPlayerState()))},400)}
 document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.code==='Space'&&AP&&typeof AP.getPlayerState==='function'){e.preventDefault();PLAYING(AP.getPlayerState())?AP.pauseVideo():AP.playVideo()}});
 function seek(key,t){
   if(curVid!==key){location.hash=key+'-t'+t;return}

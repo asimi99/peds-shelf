@@ -59,6 +59,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .vbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:8px;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.7));opacity:0;transition:opacity .15s;pointer-events:auto;color:#fff;font:13px/1 system-ui,sans-serif}
 .frame.vshow .vbar{opacity:1}.vbar button{background:none;border:0;color:#fff;font-size:15px;cursor:pointer;padding:2px 6px}.vsk{flex:1;min-width:0;accent-color:#e23}.vt,.vd{font-variant-numeric:tabular-nums}
 .pn{display:flex;align-items:center;gap:6px}.pb{border:1px solid currentColor;background:none;color:inherit;border-radius:6px;width:24px;height:22px;cursor:pointer;opacity:.7}.pb:disabled{opacity:.25;cursor:default}.nxp{margin-top:10px}
+.vcov{position:absolute;left:0;right:0;background:#000;opacity:0;transition:opacity .1s;pointer-events:none;z-index:1}.vtop{top:0;height:15%}.vbot{bottom:0;height:17%}.frame.vpaused .vcov{opacity:1}
 </style></head><body>
 <script src="https://asimi99.github.io/clerkship-tools/nav.js?v=22" data-noauth data-static></script>
 <div class="wrap">
@@ -163,7 +164,7 @@ function tick(){if(!ready)return;const t=player.getCurrentTime()||0,playing=play
 
 const PLAYING=s=>s===1||s===3;
 function addCtl(){const fr=document.querySelector('.frame');if(!fr||fr.querySelector('.vctl'))return;
-  const c=document.createElement('div');c.className='vctl';c.innerHTML='<div class="vhit"></div><div class="vbar"><button class="vpp" aria-label="Play or pause">&#10074;&#10074;</button><span class="vt">0:00</span><input class="vsk" type="range" min="0" max="1000" value="0"><span class="vd">0:00</span><button class="vsp">1x</button><button class="vfs" aria-label="Full screen">&#x26F6;</button></div>';
+  const c=document.createElement('div');c.className='vctl';c.innerHTML='<div class="vcov vtop"></div><div class="vcov vbot"></div><div class="vhit"></div><div class="vbar"><button class="vpp" aria-label="Play or pause">&#10074;&#10074;</button><span class="vt">0:00</span><input class="vsk" type="range" min="0" max="1000" value="0"><span class="vd">0:00</span><button class="vsp">1x</button><button class="vfs" aria-label="Full screen">&#x26F6;</button></div>';
   fr.appendChild(c);const P=()=>player&&typeof player.getPlayerState==='function';
   const tog=()=>{if(!P())return;PLAYING(player.getPlayerState())?player.pauseVideo():player.playVideo()};
   c.querySelector('.vhit').onclick=tog;c.querySelector('.vpp').onclick=tog;
@@ -173,10 +174,10 @@ function addCtl(){const fr=document.querySelector('.frame');if(!fr||fr.querySele
   let idle;const wake=()=>{fr.classList.add('vshow');clearTimeout(idle);idle=setTimeout(()=>{if(P()&&PLAYING(player.getPlayerState()))fr.classList.remove('vshow')},700)};
   fr.addEventListener('mousemove',wake);fr.addEventListener('mouseleave',()=>{clearTimeout(idle);fr.classList.remove('vshow')});
   const fT=s=>fmt(s);
-  setInterval(()=>{if(!P())return;const d=player.getDuration()||0,t=player.getCurrentTime()||0;c.querySelector('.vt').textContent=fT(t);c.querySelector('.vd').textContent=fT(d);if(!drag&&d)sk.value=Math.round(1000*t/d);c.querySelector('.vpp').innerHTML=PLAYING(player.getPlayerState())?'&#10074;&#10074;':'&#9654;';c.querySelector('.vsp').textContent=(player.getPlaybackRate()||1)+'x';if(!PLAYING(player.getPlayerState()))fr.classList.add('vshow')},400)}
+  setInterval(()=>{if(!P())return;const d=player.getDuration()||0,t=player.getCurrentTime()||0;c.querySelector('.vt').textContent=fT(t);c.querySelector('.vd').textContent=fT(d);if(!drag&&d)sk.value=Math.round(1000*t/d);c.querySelector('.vpp').innerHTML=PLAYING(player.getPlayerState())?'&#10074;&#10074;':'&#9654;';c.querySelector('.vsp').textContent=(player.getPlaybackRate()||1)+'x';const pl=PLAYING(player.getPlayerState());fr.classList.toggle('vpaused',!pl);if(!pl)fr.classList.add('vshow')},400)}
 render();
-window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('yt',{videoId:D.vid,playerVars:{rel:0,playsinline:1,controls:0,disablekb:1,fs:0,modestbranding:1,iv_load_policy:3,start:Math.max(0,(st.pos|0)-3)},
-  events:{onReady:()=>{ready=true;addCtl();setInterval(tick,250)}}})};
+window.onYouTubeIframeAPIReady=()=>{player=new YT.Player('yt',{videoId:D.vid,playerVars:{cc_load_policy:0,hl:'en',rel:0,playsinline:1,controls:0,disablekb:1,fs:0,modestbranding:1,iv_load_policy:3,start:Math.max(0,(st.pos|0)-3)},
+  events:{onReady:e=>{ready=true;addCtl();try{e.target.unloadModule('captions');e.target.unloadModule('cc')}catch(_){}setInterval(tick,250)},onApiChange:e=>{try{e.target.unloadModule('captions');e.target.unloadModule('cc')}catch(_){}}}})};
 const sc=document.createElement('script');sc.src='https://www.youtube.com/iframe_api';document.head.appendChild(sc);
 (function(){let k=C.findIndex((c,j)=>!done(j)&&T(j)>=st.pos-60);go(k<0?0:k)})();
 </script>
